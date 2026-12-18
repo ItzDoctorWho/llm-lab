@@ -129,3 +129,13 @@ Après un changement de compte Learner Lab, remplacez l'ancien numéro de compte
 À la fin du cours, le registre de modèles S3 coûte quelques centimes par mois. Comme il est versionné, aws s3 rb --force ne suffit pas à le supprimer : il faut effacer toutes les versions d'objets avec le petit script Python boto3 de la fiche « État final, aide et nettoyage ».
 
 Erreur « No module named 'boto3' » dans CloudShell : installez-le avec pip3 install --user boto3, puis relancez la commande.
+
+## Dépannage du RAG (étape 5)
+
+L'en-tête de l'interface affiche « RAG sans embedding » : le modèle d'embedding bge-m3 n'est pas installé. Installez-le avec docker compose exec ollama ollama pull bge-m3.
+
+/api/health affiche "passages":0 plus d'une minute après le démarrage : l'index du RAG a échoué. Lisez docker compose logs app --tail 20 ; une ligne index_reporte le confirme. Posez une question dans l'interface pour relancer le calcul de l'index.
+
+Réponse « Échec : recherche impossible » dans l'interface : Ollama ne répond pas ou le modèle bge-m3 est absent. Vérifiez avec docker compose exec ollama ollama list.
+
+Après un commit de app/connaissances.md, le nombre de passages n'a pas changé : le pipeline n'a pas fini ou a échoué (voir l'onglet Actions), ou il manque la ligne vide avant le nouveau titre ##.
