@@ -119,9 +119,10 @@ async def rechercher(question, k=RAG_K):
 
 def consigne(passages):
     refs = "\n".join(f"[{p['numero']}] {p['theme']} : {p['texte']}" for p in passages)
-    return ("\n\nInformations de référence, tirées des documents de l'école :\n" + refs +
-            "\n\nRéponds à partir de ces informations. Si elles ne contiennent pas la réponse, "
-            "dis que tu ne sais pas et renvoie vers le service admission.")
+    return ("\n\nExtraits des fiches du llm-lab :\n" + refs +
+            "\n\nRéponds à partir de ces extraits, cite leurs numéros entre crochets, par exemple [27], "
+            "et recopie les commandes exactement. Si les extraits ne contiennent pas la réponse, "
+            "dis que les fiches n'en parlent pas et conseille de demander à l'enseignant.")
 
 
 _taches = set()
