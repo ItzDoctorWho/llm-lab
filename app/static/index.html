@@ -1,121 +1,316 @@
-<!doctype html>
-<html lang="fr">
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LLM Lab 5DS </title>
+<title>LLM Lab Assistant</title>
 <style>
-  :root { color-scheme: light dark; --bord: #8884; --accent: #2563eb; }
+  :root {
+    --bg: #0d1117; --bg-inset: #010409; --bg-subtle: #161b22; --bg-muted: #21262d;
+    --border: #30363d; --border-muted: #21262d;
+    --fg: #e6edf3; --fg-muted: #7d8590; --fg-subtle: #6e7681;
+    --accent: #2f81f7; --accent-subtle: rgba(56,139,253,0.15);
+    --success: #238636; --success-hover: #2ea043; --success-fg: #3fb950;
+    --attention: #d29922; --danger: #f85149;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
-  header { padding: 12px 16px; border-bottom: 1px solid var(--bord); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  #etat { font-size: 13px; opacity: .8; }
-  #code { width: 150px; }
-  main { flex: 1; overflow-y: auto; padding: 16px; max-width: 800px; width: 100%; margin: 0 auto; }
-  .msg { padding: 10px 14px; border-radius: 12px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .user { background: var(--accent); color: #fff; margin-left: 15%; }
-  .assistant { border: 1px solid var(--bord); margin-right: 15%; }
-  .mesure { font-size: 12px; opacity: .7; margin: -4px 0 8px 4px; }
-  .sources { font-size: 12px; opacity: .85; margin: -4px 0 8px 4px; }
-  .sources span { border-bottom: 1px dotted currentColor; cursor: help; margin-right: 10px; }
-  form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--bord); max-width: 800px; width: 100%; margin: 0 auto; }
-  textarea, input { font: inherit; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: transparent; color: inherit; }
-  textarea { flex: 1; resize: none; height: 46px; }
-  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); display: flex; flex-direction: column; }
+
+  /* Top bar */
+  .topbar { background: var(--bg-inset); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; color: var(--fg); }
+  .brand svg { flex: none; }
+  .brand .slash { color: var(--fg-muted); font-weight: 400; }
+  .status { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+  .label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 2em; padding: 0 8px; font-size: 12px; line-height: 20px; color: var(--fg-muted); white-space: nowrap; }
+  .label .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-subtle); }
+  .label.ok .dot { background: var(--success-fg); }
+  .label.warn .dot { background: var(--attention); }
+  .label.bad .dot { background: var(--danger); }
+  .label code { font-family: var(--mono); color: var(--fg); }
+  .code-input { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); padding: 5px 10px; font: 13px var(--sans); width: 150px; }
+  .code-input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
+
+  /* Layout */
+  main { flex: 1; overflow-y: auto; }
+  .container { max-width: 880px; margin: 0 auto; padding: 24px; }
+  .intro { border: 1px solid var(--border); border-radius: 6px; padding: 24px; background: var(--bg-subtle); }
+  .intro h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  .intro p { color: var(--fg-muted); margin: 0 0 16px; }
+  .suggestions { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .suggestion { text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); padding: 10px 12px; font: 13px var(--sans); cursor: pointer; }
+  .suggestion:hover { border-color: var(--accent); background: var(--bg-muted); }
+  .suggestion small { display: block; color: var(--fg-muted); font-size: 12px; margin-top: 2px; }
+
+  /* Timeline of comments */
+  .timeline { position: relative; }
+  .comment { display: flex; gap: 16px; margin-bottom: 16px; position: relative; }
+  .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+  .avatar.user { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  .avatar.bot { background: var(--bg-muted); color: var(--success-fg); }
+  .box { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+  .comment.user .box { border-color: rgba(31,111,235,0.6); }
+  .box-header { background: var(--bg-subtle); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; padding: 8px 16px; display: flex; gap: 8px; align-items: center; color: var(--fg-muted); font-size: 13px; }
+  .comment.user .box-header { background: rgba(56,139,253,0.1); border-bottom-color: rgba(31,111,235,0.6); }
+  .box-header strong { color: var(--fg); font-weight: 600; }
+  .box-header .meta { margin-left: auto; font-size: 12px; }
+  .box-body { padding: 16px; overflow-wrap: anywhere; }
+  .box-body p { margin: 0 0 10px; } .box-body p:last-child { margin-bottom: 0; }
+  .box-body code { font-family: var(--mono); font-size: 85%; background: rgba(110,118,129,0.4); padding: 0.2em 0.4em; border-radius: 6px; }
+  .box-body pre { font-family: var(--mono); font-size: 85%; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; overflow-x: auto; margin: 0 0 10px; }
+  .box-body pre code { background: none; padding: 0; font-size: 100%; }
+  .box-body ul { margin: 0 0 10px; padding-left: 2em; }
+  .cursor { display: inline-block; width: 7px; height: 1em; background: var(--fg-muted); vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .thinking { color: var(--fg-muted); font-style: italic; }
+  .error { color: var(--danger); }
+
+  /* Sources */
+  .sources { border-top: 1px solid var(--border-muted); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-muted); }
+  .sources .title { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; }
+  .source { position: relative; border: 1px solid var(--border); border-radius: 2em; padding: 0 8px; line-height: 20px; color: var(--accent); background: var(--accent-subtle); cursor: default; }
+  .source b { font-weight: 600; }
+  .source .score { color: var(--fg-muted); margin-left: 4px; font-family: var(--mono); }
+  .source .tip { display: none; position: absolute; bottom: calc(100% + 8px); left: 0; width: min(420px, 80vw); background: var(--bg-muted); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--fg); font-size: 12px; line-height: 1.5; box-shadow: 0 8px 24px rgba(1,4,9,0.75); z-index: 10; }
+  .source .tip .theme { display: block; color: var(--fg-muted); margin-bottom: 4px; font-weight: 600; }
+  .source:hover .tip, .source:focus .tip { display: block; }
+  .no-sources { color: var(--fg-subtle); }
+
+  /* Composer */
+  .composer-wrap { border-top: 1px solid var(--border); background: var(--bg); }
+  .composer { max-width: 880px; margin: 0 auto; padding: 16px 24px; }
+  .composer-box { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+  .composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
+  .composer-tabs { background: var(--bg-subtle); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; padding: 0 8px; display: flex; font-size: 13px; }
+  .composer-tabs span { padding: 8px 12px; border: 1px solid transparent; border-bottom: none; margin-bottom: -1px; border-radius: 6px 6px 0 0; color: var(--fg); background: var(--bg); border-color: var(--border); margin-top: 6px; }
+  textarea { display: block; width: 100%; min-height: 72px; max-height: 240px; resize: vertical; background: transparent; border: none; color: var(--fg); padding: 12px; font: 14px/1.5 var(--sans); }
+  textarea:focus { box-shadow: none; }
+  .composer-actions { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); }
+  .hint { color: var(--fg-muted); font-size: 12px; margin-right: auto; padding-left: 4px; }
+  .btn { border: 1px solid rgba(240,246,252,0.1); border-radius: 6px; padding: 5px 16px; font: 500 14px/20px var(--sans); cursor: pointer; }
+  .btn-primary { background: var(--success); color: #fff; }
+  .btn-primary:hover { background: var(--success-hover); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-default { background: var(--bg-muted); color: var(--fg); border-color: var(--border); }
+  .btn-default:hover { background: #30363d; }
+  .kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg-subtle); }
+
+  @media (max-width: 640px) {
+    .topbar { padding: 10px 12px; } .container, .composer { padding-left: 12px; padding-right: 12px; }
+    .avatar { display: none; } .status { margin-left: 0; width: 100%; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1> ChatBOT Polytech Helmi</h1>
-  <span id="etat">connexion…</span>
-  <input id="code" type="password" placeholder="Code d'accès" autocomplete="off">
+<header class="topbar">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#161b22" stroke="#30363d"/>
+      <path d="M9 10h5v12H9zM18 10h5v5h-5zM18 17h5v5h-5z" fill="#3fb950"/>
+    </svg>
+    <span>LLM Lab Assistant</span><span class="slash">/</span><span style="font-weight:400;color:var(--fg-muted)">Helmi</span>
+  </div>
+  <div class="status" id="status">
+    <span class="label" id="st-version"><span class="dot"></span>version <code>…</code></span>
+    <span class="label" id="st-model"><span class="dot"></span>modèle <code>…</code></span>
+    <span class="label" id="st-rag"><span class="dot"></span>RAG</span>
+    <input class="code-input" id="code" type="password" placeholder="Code d'accès" autocomplete="off" aria-label="Code d'accès">
+  </div>
 </header>
-<main id="fil"></main>
-<form id="saisie">
-  <textarea id="question" placeholder="Posez une question…" required></textarea>
-  <button id="envoyer">Envoyer</button>
-</form>
+
+<main id="scroller">
+  <div class="container">
+    <section class="intro" id="intro">
+      <h1>Assistant du llm-lab</h1>
+      <p>Posez une question sur une étape du lab ou collez un message d'erreur : la réponse cite les passages des fiches du cours qu'elle utilise.</p>
+      <div class="suggestions" id="suggestions"></div>
+    </section>
+    <div class="timeline" id="timeline"></div>
+  </div>
+</main>
+
+<div class="composer-wrap">
+  <form class="composer" id="form">
+    <div class="composer-box">
+      <div class="composer-tabs"><span>Question</span></div>
+      <textarea id="input" placeholder="Ex. : Mon job deploy affiche « Waiting for a runner »" aria-label="Question"></textarea>
+      <div class="composer-actions">
+        <span class="hint"><span class="kbd">Entrée</span> pour envoyer · <span class="kbd">Maj</span>+<span class="kbd">Entrée</span> pour une nouvelle ligne</span>
+        <button type="button" class="btn btn-default" id="clear">Nouvelle conversation</button>
+        <button type="submit" class="btn btn-primary" id="send">Envoyer</button>
+      </div>
+    </div>
+  </form>
+</div>
+
 <script>
-const fil = document.getElementById('fil'), form = document.getElementById('saisie');
-const question = document.getElementById('question'), bouton = document.getElementById('envoyer');
-const historique = [];
+(function () {
+  const MAX_MESSAGES = 20;
+  const $ = (id) => document.getElementById(id);
+  const timeline = $("timeline"), input = $("input"), form = $("form"), send = $("send"),
+        codeInput = $("code"), scroller = $("scroller"), intro = $("intro");
+  let history = [];
+  let busy = false;
 
-function bulle(role, texte) {
-  const d = document.createElement('div');
-  d.className = 'msg ' + role; d.textContent = texte;
-  fil.appendChild(d); fil.scrollTop = fil.scrollHeight;
-  return d;
-}
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  codeInput.value = store.get("llm-lab-code");
+  codeInput.addEventListener("change", () => store.set("llm-lab-code", codeInput.value.trim()));
 
-async function etat() {
-  try {
-    const h = await (await fetch('/api/health')).json();
-    document.getElementById('etat').textContent =
-      `version ${h.version} · ${h.modele} · ${h.modele_pret ? 'modèle prêt' : 'modèle absent'}` +
-      (h.rag ? ` · RAG ${h.embedding_pret ? 'prêt' : 'sans embedding'}` : '');
-  } catch { document.getElementById('etat').textContent = 'API injoignable'; }
-}
-
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const texte = question.value.trim();
-  if (!texte) return;
-  question.value = ''; bouton.disabled = true;
-  historique.push({ role: 'user', content: texte });
-  bulle('user', texte);
-  const sortie = bulle('assistant', '…');
-  const debut = performance.now();
-  let reponse = '';
-  try {
-    const r = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-access-code': document.getElementById('code').value },
-      body: JSON.stringify({ messages: historique.slice(-20) }),
-    });
-    if (!r.ok) {
-      let detail = '';
-      try { const d = (await r.json()).detail; detail = typeof d === 'string' ? d : ''; } catch {}
-      throw new Error(r.status === 401 ? "code d'accès invalide" : (detail || 'erreur ' + r.status));
-    }
-    let sources = [];
-    try { sources = JSON.parse(r.headers.get('x-sources') || '[]'); } catch {}
-    const lecteur = r.body.getReader(), decodeur = new TextDecoder();
-    for (;;) {
-      const { done, value } = await lecteur.read();
-      if (done) break;
-      reponse += decodeur.decode(value, { stream: true });
-      sortie.textContent = reponse; fil.scrollTop = fil.scrollHeight;
-    }
-    historique.push({ role: 'assistant', content: reponse });
-    const s = (performance.now() - debut) / 1000;
-    const m = document.createElement('div');
-    m.className = 'mesure';
-    m.textContent = `${s.toFixed(1)} s · ${(reponse.length / s).toFixed(0)} caractères/s`;
-    fil.appendChild(m);
-    if (sources.length) {
-      const src = document.createElement('div');
-      src.className = 'sources';
-      src.append('Sources : ');
-      for (const p of sources) {
-        const e = document.createElement('span');
-        e.textContent = `[${p.numero}] ${p.theme} (${p.score.toFixed(2)})`;
-        e.title = p.texte;
-        src.appendChild(e);
-      }
-      fil.appendChild(src); fil.scrollTop = fil.scrollHeight;
-    }
-  } catch (err) {
-    sortie.textContent = 'Échec : ' + err.message;
-    historique.pop();
+  const SUGGESTIONS = [
+    ["Mon job deploy affiche « Waiting for a runner »", "Étape 3 · pipeline"],
+    ["config.sh me dit « Must not run with sudo »", "Étape 3 · exécuteur"],
+    ["J'ai « No space left on device » sur l'instance", "Mémoire et disque"],
+    ["Ma pile CloudFormation est en ROLLBACK_COMPLETE", "Étape 2 · CloudFormation"],
+    ["Le pipeline va-t-il écraser mon MODEL dans .env ?", "Étape 4 · configuration"],
+    ["L'en-tête affiche « RAG sans embedding », que faire ?", "Étape 5 · RAG"]
+  ];
+  for (const [q, tag] of SUGGESTIONS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "suggestion";
+    b.textContent = q;
+    const s = document.createElement("small"); s.textContent = tag; b.appendChild(s);
+    b.addEventListener("click", () => { input.value = q; ask(); });
+    $("suggestions").appendChild(b);
   }
-  bouton.disabled = false; question.focus();
-});
-question.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
-});
-etat(); setInterval(etat, 15000);
+
+  function setLabel(el, state, html) { el.className = "label " + state; el.innerHTML = '<span class="dot"></span>' + html; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  async function health() {
+    try {
+      const r = await fetch("/api/health", { cache: "no-store" });
+      const h = await r.json();
+      setLabel($("st-version"), "ok", "version <code>" + esc(h.version) + "</code>");
+      setLabel($("st-model"), h.modele_pret ? "ok" : "bad", "<code>" + esc(h.modele) + "</code> · " + (h.modele_pret ? "modèle prêt" : "modèle absent"));
+      if (!h.rag) setLabel($("st-rag"), "", "RAG désactivé");
+      else if (!h.embedding_pret) setLabel($("st-rag"), "bad", "RAG sans embedding");
+      else if (!h.passages) setLabel($("st-rag"), "warn", "RAG · index en cours");
+      else setLabel($("st-rag"), "ok", "RAG prêt · <code>" + h.passages + "</code> passages");
+      return h;
+    } catch (e) {
+      setLabel($("st-version"), "bad", "service injoignable");
+    }
+  }
+  health(); setInterval(health, 30000);
+
+  // Small, safe Markdown: code blocks, inline code, bold, lists, paragraphs.
+  function render(text) {
+    const parts = String(text).split(/```/);
+    let html = "";
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) { html += "<pre><code>" + esc(part.replace(/^[a-z]*\n/, "")) + "</code></pre>"; return; }
+      const blocks = part.split(/\n{2,}/);
+      for (const block of blocks) {
+        if (!block.trim()) continue;
+        const lines = block.split("\n");
+        const inline = (s) => esc(s)
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        if (lines.every(l => /^\s*([-*]|\d+\.)\s+/.test(l))) {
+          html += "<ul>" + lines.map(l => "<li>" + inline(l.replace(/^\s*([-*]|\d+\.)\s+/, "")) + "</li>").join("") + "</ul>";
+        } else {
+          html += "<p>" + lines.map(inline).join("<br>") + "</p>";
+        }
+      }
+    });
+    return html;
+  }
+
+  function comment(role, label) {
+    intro.hidden = true;
+    const c = document.createElement("div");
+    c.className = "comment " + role;
+    c.innerHTML =
+      '<div class="avatar ' + (role === "user" ? "user" : "bot") + '">' + (role === "user" ? "Vous" : "AI") + '</div>' +
+      '<div class="box"><div class="box-header"><strong></strong><span class="what"></span><span class="meta"></span></div>' +
+      '<div class="box-body"></div></div>';
+    c.querySelector("strong").textContent = label;
+    timeline.appendChild(c);
+    return { el: c, body: c.querySelector(".box-body"), meta: c.querySelector(".meta"), what: c.querySelector(".what"), box: c.querySelector(".box") };
+  }
+
+  function showSources(box, sources) {
+    const div = document.createElement("div");
+    div.className = "sources";
+    if (!sources.length) {
+      div.innerHTML = '<span class="no-sources">Aucun passage au-dessus du seuil : réponse générale du modèle.</span>';
+    } else {
+      div.innerHTML = '<span class="title"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688Z"/></svg>Sources</span>';
+      for (const p of sources) {
+        const s = document.createElement("span");
+        s.className = "source"; s.tabIndex = 0;
+        s.innerHTML = "<b>[" + esc(p.numero) + "]</b> " + esc(p.theme) + '<span class="score">' + Number(p.score).toFixed(3) + "</span>" +
+          '<span class="tip"><span class="theme">[' + esc(p.numero) + "] " + esc(p.theme) + "</span>" + esc(p.texte) + "</span>";
+        div.appendChild(s);
+      }
+    }
+    box.appendChild(div);
+  }
+
+  function scrollDown() { scroller.scrollTop = scroller.scrollHeight; }
+
+  async function ask() {
+    const q = input.value.trim();
+    if (!q || busy) return;
+    const code = codeInput.value.trim();
+    store.set("llm-lab-code", code);
+    busy = true; send.disabled = true; input.value = "";
+
+    const u = comment("user", "Vous");
+    u.what.textContent = "a demandé";
+    u.body.innerHTML = render(q);
+    history.push({ role: "user", content: q });
+    history = history.slice(-MAX_MESSAGES);
+
+    const a = comment("bot", "llm-lab-assistant");
+    a.what.textContent = "répond";
+    a.body.innerHTML = '<span class="thinking">Recherche dans les fiches et génération…</span>';
+    scrollDown();
+
+    const t0 = performance.now();
+    let text = "";
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-access-code": code },
+        body: JSON.stringify({ messages: history })
+      });
+      if (r.status === 401) throw new Error("Code d'accès invalide : saisissez-le en haut à droite.");
+      if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (e) {} throw new Error("Échec : " + (d || r.status)); }
+      let sources = [];
+      try { sources = JSON.parse(r.headers.get("X-Sources") || "[]"); } catch (e) {}
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += dec.decode(value, { stream: true });
+        a.body.innerHTML = render(text) + '<span class="cursor"></span>';
+        scrollDown();
+      }
+      a.body.innerHTML = render(text) || '<span class="thinking">(réponse vide)</span>';
+      const s = (performance.now() - t0) / 1000;
+      a.meta.textContent = s.toFixed(1) + " s · " + Math.round(text.length / s) + " caractères/s";
+      showSources(a.box, sources);
+      history.push({ role: "assistant", content: text });
+      history = history.slice(-MAX_MESSAGES);
+    } catch (e) {
+      a.body.innerHTML = '<span class="error">' + esc(e.message || e) + "</span>";
+      history.pop();
+    } finally {
+      busy = false; send.disabled = false; input.focus(); scrollDown();
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); ask(); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
+  $("clear").addEventListener("click", () => { history = []; timeline.innerHTML = ""; intro.hidden = false; input.focus(); });
+})();
 </script>
 </body>
 </html>
