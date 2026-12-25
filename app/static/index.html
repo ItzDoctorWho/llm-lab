@@ -85,7 +85,22 @@
   .composer-box { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
   .composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
   .composer-tabs { background: var(--bg-subtle); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; padding: 0 8px; display: flex; font-size: 13px; }
-  .composer-tabs span { padding: 8px 12px; border: 1px solid transparent; border-bottom: none; margin-bottom: -1px; border-radius: 6px 6px 0 0; color: var(--fg); background: var(--bg); border-color: var(--border); margin-top: 6px; }
+  .composer-tabs .tab { padding: 8px 12px; border: 1px solid transparent; border-bottom: none; margin-bottom: -1px; border-radius: 6px 6px 0 0; color: var(--fg); background: var(--bg); border-color: var(--border); margin-top: 6px; }
+  /* Sélecteurs : version du modèle et RAG */
+  .controls { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-muted); font-size: 12px; }
+  .ctl select { appearance: none; -webkit-appearance: none; background: var(--bg-muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='%237d8590'%3E%3Cpath d='M4.427 7.427l3.396 3.396a.25.25 0 00.354 0l3.396-3.396A.25.25 0 0011.396 7H4.604a.25.25 0 00-.177.427z'/%3E%3C/svg%3E") no-repeat right 6px center; border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font: 12px var(--mono); padding: 3px 26px 3px 8px; cursor: pointer; max-width: 300px; }
+  .ctl select:hover { background-color: #30363d; }
+  .ctl select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; color: var(--fg-muted); font: 12px var(--sans); cursor: pointer; padding: 2px 0; }
+  .switch .track { width: 30px; height: 16px; border-radius: 8px; background: var(--bg-muted); border: 1px solid var(--border); position: relative; transition: background .15s, border-color .15s; }
+  .switch .knob { position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--fg-muted); transition: left .15s, background .15s; }
+  .switch[aria-checked="true"] { color: var(--fg); }
+  .switch[aria-checked="true"] .track { background: var(--success); border-color: var(--success); }
+  .switch[aria-checked="true"] .knob { left: 15px; background: #fff; }
+  .switch:disabled { opacity: .5; cursor: not-allowed; }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .tag { border: 1px solid var(--border); border-radius: 2em; padding: 0 7px; font-size: 11px; line-height: 18px; color: var(--fg-muted); font-family: var(--mono); }
   textarea { display: block; width: 100%; min-height: 72px; max-height: 240px; resize: vertical; background: transparent; border: none; color: var(--fg); padding: 12px; font: 14px/1.5 var(--sans); }
   textarea:focus { box-shadow: none; }
   .composer-actions { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border-muted); }
@@ -101,6 +116,7 @@
   @media (max-width: 640px) {
     .topbar { padding: 10px 12px; } .container, .composer { padding-left: 12px; padding-right: 12px; }
     .avatar { display: none; } .status { margin-left: 0; width: 100%; }
+    .composer-tabs { flex-wrap: wrap; } .controls { margin-left: 0; width: 100%; padding: 6px 4px; }
   }
 </style>
 </head>
@@ -135,7 +151,19 @@
 <div class="composer-wrap">
   <form class="composer" id="form">
     <div class="composer-box">
-      <div class="composer-tabs"><span>Question</span></div>
+      <div class="composer-tabs">
+        <span class="tab">Question</span>
+        <div class="controls">
+          <label class="ctl" title="Version du modèle qui répond">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/></svg>
+            Version
+            <select id="version" aria-label="Version du modèle"><option>…</option></select>
+          </label>
+          <button type="button" class="switch" id="rag-switch" role="switch" aria-checked="true" title="Chercher dans les fiches du cours avant de répondre">
+            <span class="track"><span class="knob"></span></span>RAG
+          </button>
+        </div>
+      </div>
       <textarea id="input" placeholder="Ex. : Mon job deploy affiche « Waiting for a runner »" aria-label="Question"></textarea>
       <div class="composer-actions">
         <span class="hint"><span class="kbd">Entrée</span> pour envoyer · <span class="kbd">Maj</span>+<span class="kbd">Entrée</span> pour une nouvelle ligne</span>
@@ -160,6 +188,35 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   codeInput.value = store.get("llm-lab-code");
+
+  // Version du modèle et RAG : choisis dans la page, mémorisés dans le navigateur.
+  const versionSel = $("version"), ragSwitch = $("rag-switch");
+  let enService = "", ragServeur = false, choix = store.get("llm-lab-modele"), ragOn = store.get("llm-lab-rag") !== "0";
+  versionSel.addEventListener("change", () => { choix = versionSel.value; store.set("llm-lab-modele", choix); });
+  function majRag() {
+    const actif = ragServeur && ragOn;
+    ragSwitch.setAttribute("aria-checked", actif ? "true" : "false");
+    ragSwitch.disabled = !ragServeur;
+    ragSwitch.title = !ragServeur ? "RAG désactivé sur le serveur (RAG=1 manquant dans .env)"
+      : actif ? "RAG activé : la réponse s'appuie sur les fiches du cours" : "RAG désactivé : réponse du modèle seul";
+  }
+  ragSwitch.addEventListener("click", () => { ragOn = !ragOn; store.set("llm-lab-rag", ragOn ? "1" : "0"); majRag(); });
+  function majVersions(modeles, defaut) {
+    const liste = (modeles && modeles.length ? modeles : [defaut]);
+    if (!liste.includes(choix)) choix = defaut;
+    const cle = liste.join("|") + "#" + defaut;
+    if (versionSel.dataset.cle !== cle) {
+      versionSel.innerHTML = "";
+      for (const m of liste) {
+        const o = document.createElement("option");
+        o.value = m; o.textContent = m === defaut ? m + " (en service)" : m;
+        versionSel.appendChild(o);
+      }
+      versionSel.dataset.cle = cle;
+    }
+    versionSel.value = choix;
+    versionSel.disabled = liste.length < 2;
+  }
   codeInput.addEventListener("change", () => store.set("llm-lab-code", codeInput.value.trim()));
 
   const SUGGESTIONS = [
@@ -192,6 +249,8 @@
       else if (!h.embedding_pret) setLabel($("st-rag"), "bad", "RAG sans embedding");
       else if (!h.passages) setLabel($("st-rag"), "warn", "RAG · index en cours");
       else setLabel($("st-rag"), "ok", "RAG prêt · <code>" + h.passages + "</code> passages");
+      enService = h.modele; ragServeur = !!h.rag;
+      majVersions(h.modeles, h.modele); majRag();
       return h;
     } catch (e) {
       setLabel($("st-version"), "bad", "service injoignable");
@@ -268,9 +327,11 @@
     history.push({ role: "user", content: q });
     history = history.slice(-MAX_MESSAGES);
 
-    const a = comment("bot", "llm-lab-assistant");
+    const modele = versionSel.value || enService;
+    const avecRag = ragServeur && ragOn;
+    const a = comment("bot", modele || "assistant");
     a.what.textContent = "répond";
-    a.body.innerHTML = '<span class="thinking">Recherche dans les fiches et génération…</span>';
+    a.body.innerHTML = '<span class="thinking">' + (avecRag ? "Recherche dans les fiches et génération…" : "Génération sans RAG…") + "</span>";
     scrollDown();
 
     const t0 = performance.now();
@@ -279,10 +340,12 @@
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json", "x-access-code": code },
-        body: JSON.stringify({ messages: history })
+        body: JSON.stringify({ messages: history, modele: modele || null, rag: avecRag ? null : false })
       });
       if (r.status === 401) throw new Error("Code d'accès invalide : saisissez-le en haut à droite.");
       if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (e) {} throw new Error("Échec : " + (d || r.status)); }
+      const signe = r.headers.get("X-Modele") || modele;
+      a.el.querySelector("strong").textContent = signe;
       let sources = [];
       try { sources = JSON.parse(r.headers.get("X-Sources") || "[]"); } catch (e) {}
       const reader = r.body.getReader(), dec = new TextDecoder();
@@ -295,8 +358,8 @@
       }
       a.body.innerHTML = render(text) || '<span class="thinking">(réponse vide)</span>';
       const s = (performance.now() - t0) / 1000;
-      a.meta.textContent = s.toFixed(1) + " s · " + Math.round(text.length / s) + " caractères/s";
-      showSources(a.box, sources);
+      a.meta.textContent = s.toFixed(1) + " s · " + Math.round(text.length / s) + " caractères/s · " + signe + (avecRag ? "" : " · sans RAG");
+      if (avecRag) showSources(a.box, sources);
       history.push({ role: "assistant", content: text });
       history = history.slice(-MAX_MESSAGES);
     } catch (e) {
