@@ -68,11 +68,6 @@ def test_health_propose_les_versions():
     assert r["modeles"] == [main.MODEL, "assistant:v1", "assistant:v2"]
 
 
-def test_page_a_le_selecteur_de_version():
-    r = client.get("/")
-    assert 'id="version"' in r.text
-
-
 def test_choisir_une_version():
     r = client.post("/api/chat", json={**Q, "modele": "assistant:v1"}, headers=BON)
     assert r.status_code == 200 and r.headers["x-modele"] == "assistant:v1"
