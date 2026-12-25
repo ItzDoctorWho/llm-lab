@@ -1,5 +1,5 @@
 """API du lab : relaie la conversation vers Ollama et sert l'interface web."""
-import asyncio, json, logging, math, os, time
+import asyncio, json, logging, math, os, re, time
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Header, HTTPException
@@ -13,6 +13,14 @@ VERSION = os.environ.get("APP_VERSION", "dev")
 SYSTEM = os.environ.get("SYSTEM_PROMPT",
                         "Tu es un assistant utile. Réponds en français, de façon concise.")
 MAX_MESSAGES, MAX_CARACTERES = 20, 4000
+# Sélecteur de version de la page : MODELES="nom:v1,nom:v2" fixe la liste ; vide, la page propose
+# les versions du registre installées dans Ollama (« nom:vN »), en plus du modèle en service.
+MODELES = [m.strip() for m in os.environ.get("MODELES", "").split(",") if m.strip()]
+VERSION_REGISTRE = re.compile(r":v\d+$")
+# Un autre modèle que MODEL n'a pas son prompt système dans .env : il reçoit ce prompt neutre.
+SYSTEM_AUTRE = os.environ.get("SYSTEM_PROMPT_AUTRE",
+                              "Tu es un assistant utile. Réponds en français, de façon concise et exacte. "
+                              "Si tu ne connais pas une information, dis-le.")
 
 ICI = os.path.dirname(__file__)
 # Recherche documentaire (RAG) : désactivée par défaut, activée par RAG=1.
@@ -28,11 +36,12 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 class Conversation(BaseModel):
     messages: list[dict]
     rag: bool | None = None          # None : réglage du serveur ; False : sans recherche (comparaison)
+    modele: str | None = None        # None : MODEL ; sinon une version proposée par /api/health
 
 
-async def flux_ollama(messages):
+async def flux_ollama(messages, modele=None):
     """Produit le texte généré, morceau par morceau."""
-    corps = {"model": MODEL, "messages": messages, "stream": True}
+    corps = {"model": modele or MODEL, "messages": messages, "stream": True}
     async with httpx.AsyncClient(timeout=None) as client:
         async with client.stream("POST", f"{OLLAMA_URL}/api/chat", json=corps) as r:
             r.raise_for_status()
@@ -53,6 +62,16 @@ async def modele_pret():
         return MODEL in await modeles_installes()
     except Exception:
         return False
+
+
+async def modeles_choisissables():
+    """Modèles que la page peut proposer : le modèle en service d'abord, puis les versions installées."""
+    try:
+        installes = await modeles_installes()
+    except Exception:
+        return [MODEL]
+    candidats = MODELES or sorted(n for n in installes if VERSION_REGISTRE.search(n))
+    return [MODEL] + [m for m in candidats if m != MODEL and m in installes]
 
 
 async def embedding_pret():
@@ -171,7 +190,8 @@ def accueil():
 
 @app.get("/api/health")
 async def health():
-    etat = {"ok": True, "version": VERSION, "modele": MODEL, "modele_pret": await modele_pret(), "rag": RAG}
+    etat = {"ok": True, "version": VERSION, "modele": MODEL, "modele_pret": await modele_pret(), "rag": RAG,
+            "modeles": await modeles_choisissables()}
     if RAG:
         etat.update(embedding=EMBED_MODEL, embedding_pret=await embedding_pret(), passages=len(_index["passages"]))
     return etat
@@ -191,7 +211,10 @@ async def recherche(q: str, k: int = 5, x_access_code: str = Header(default=""))
 async def chat(conv: Conversation, x_access_code: str = Header(default="")):
     verifier_code(x_access_code)
     messages = valider(conv.messages)
-    systeme, sources = SYSTEM, []
+    modele = conv.modele or MODEL
+    if modele != MODEL and modele not in await modeles_choisissables():
+        raise HTTPException(422, f"modèle non proposé : {modele}")
+    systeme, sources = (SYSTEM if modele == MODEL else SYSTEM_AUTRE), []
     if RAG and conv.rag is not False:
         question = next(m["content"] for m in reversed(messages) if m["role"] == "user")
         try:
@@ -205,14 +228,15 @@ async def chat(conv: Conversation, x_access_code: str = Header(default="")):
     async def generer():
         debut, n = time.time(), 0
         try:
-            async for morceau in flux_ollama(messages):
+            flux = flux_ollama(messages) if modele == MODEL else flux_ollama(messages, modele)
+            async for morceau in flux:
                 n += len(morceau)
                 yield morceau
         except httpx.HTTPError as e:
             yield f"\n[erreur du serveur de modèle : {type(e).__name__}]"
-        logging.info(json.dumps({"evenement": "chat", "version": VERSION, "modele": MODEL,
+        logging.info(json.dumps({"evenement": "chat", "version": VERSION, "modele": modele,
                                  "sources": [p["numero"] for p in sources],
                                  "caracteres": n, "duree_s": round(time.time() - debut, 1)}))
 
     entete = json.dumps([{k: p[k] for k in ("numero", "theme", "score", "texte")} for p in sources])
-    return StreamingResponse(generer(), media_type="text/plain; charset=utf-8", headers={"X-Sources": entete})
+    return StreamingResponse(generer(), media_type="text/plain; charset=utf-8", headers={"X-Sources": entete, "X-Modele": modele})
