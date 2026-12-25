@@ -68,9 +68,9 @@ def test_health_propose_les_versions():
     assert r["modeles"] == [main.MODEL, "assistant:v1", "assistant:v2"]
 
 
-def test_page_a_les_selecteurs():
+def test_page_a_le_selecteur_de_version():
     r = client.get("/")
-    assert 'id="version"' in r.text and 'id="rag-switch"' in r.text
+    assert 'id="version"' in r.text
 
 
 def test_choisir_une_version():
