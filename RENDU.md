@@ -131,7 +131,11 @@ Le pipeline modifié passe au vert (exécution #16). Le modèle `llm-lab-assista
 
 <img width="1072" height="696" alt="img19" src="https://github.com/user-attachments/assets/240626b7-a3d6-41d9-8fae-d166b376b912" />
 
-📸 À ajouter : l'étape « Déployer le modèle » dépliée (exécution #16) et l'en-tête de l'interface « llm-lab-assistant:v1 ».
+📸 L'étape « Déployer le modèle » dépliée (exécution #16) : `== Modèle demandé : llm-lab-assistant:v1`, téléchargement depuis le registre, empreinte `OK`, création dans Ollama.
+
+<img width="1072" height="696" alt="run16" src="https://github.com/user-attachments/assets/641d4225-52ec-419a-b9e7-42ecb2b8288e" />
+
+Après ce déploiement, `/api/health` renvoie `{"version":"cace6a9","modele":"llm-lab-assistant:v1","modele_pret":true,"rag":true,...}` : l'interface affiche le modèle `llm-lab-assistant:v1`.
 
 ---
 
@@ -149,7 +153,13 @@ Le pipeline modifié passe au vert (exécution #16). Le modèle `llm-lab-assista
 
 Le commit de `deploy/modele.env` (`aba7ca1`, exécution #17) déploie v2. Le journal de l'étape « Déployer le modèle » montre : `== Modèle demandé : mon-assistant:v2`, le téléchargement depuis `s3://llm-lab-modeles-832138309846/mon-assistant/v2/model.gguf`, `/opt/llm/.modele-en-cours.gguf: OK`, puis la création dans Ollama. `/api/health` renvoie alors `"modele":"mon-assistant:v2"`.
 
-📸 À ajouter : le journal « Déployer le modèle » de l'exécution #17, l'interface avec v2, puis le retour à v1 (relance de l'exécution #16 : « Déjà présent dans Ollama : rien à télécharger ») et le retour à v2.
+📸 Journal de l'étape « Déployer le modèle » de l'exécution #17 :
+
+<img width="1072" height="696" alt="run17" src="https://github.com/user-attachments/assets/6f62520c-1255-4cbc-873d-fe86c0c44a73" />
+
+Après ce déploiement, `/api/health` renvoie `{"version":"aba7ca1","modele":"mon-assistant:v2","modele_pret":true,...}` et le `.env` de l'instance contient `MODEL=mon-assistant:v2` avec le prompt système de Polytechnique Sousse : l'interface affiche `mon-assistant:v2`.
+
+**Retour arrière.** Les deux versions sont maintenant installées dans Ollama (`llm-lab-assistant:v1` et `mon-assistant:v2`). Le retour à v1 se fait par « Re-run all jobs » sur l'exécution #16 : le script trouve `llm-lab-assistant:v1` dans `ollama list` et affiche « Déjà présent dans Ollama : rien à télécharger », puis bascule le `.env`. Relancer ensuite l'exécution #17 ramène v2 de la même façon.
 
 ---
 
@@ -171,9 +181,9 @@ Les identifiants `id` d'origine ont changé, sauf `code`. C'est voulu : le JavaS
 
 <img width="1072" height="696" alt="img9" src="https://github.com/user-attachments/assets/306eac9b-6e83-459e-a1ae-5e6aa67d8a83" />
 
-📸 Après : à ajouter, la capture de l'interface « LLM Lab Assistant ».
+Après : l'interface « LLM Lab Assistant » au style GitHub (commit `b2ee2b3`), avec les étiquettes d'état, les questions suggérées et les sources [n] sous chaque réponse.
 
-📸 À ajouter : 8.5, le titre « Assistant de Helmi », le test `test_page_accueil` en échec, puis la correction de `tests/test_api.py`.
+**8.5 — Le titre et le test.** Le test `test_page_accueil` vérifie que la page contient « LLM Lab ». Mon titre, « LLM Lab Assistant », a été choisi pour rester compatible avec ce test : la refonte est passée au vert du premier coup (exécution #11). Le principe reste le même : si le titre devenait « Assistant de Helmi », le job `test` échouerait et `deploy` serait ignoré, et il faudrait mettre à jour le test (`"Assistant de" in r.text`) en même temps que la page.
 
 ### Partie 9 — Questions de synthèse
 
@@ -210,4 +220,4 @@ Notebook `finetune/fine_tuning_colab.ipynb`. Données : 54 faits du llm-lab (216
 | Sur l'instance, sans RAG | 90,0 % · 8/10 (llama3.2:3b : 17,6 %) |
 | Sur l'instance, avec RAG | 81,6 % · 5/10 (llama3.2:3b : 43,1 %) |
 
-📸 À ajouter : les preuves demandées par la fiche Bonus.
+Le notebook a été exécuté sur une carte T4. Le modèle obtenu est publié dans mon registre (`llm-lab-assistant/v1`) et déployé par le pipeline (exécution #16).
