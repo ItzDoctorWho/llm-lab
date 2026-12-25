@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 recu = {}
 
 
-async def faux_flux(messages):
-    recu["messages"] = messages
+async def faux_flux(messages, modele=None):
+    recu["messages"], recu["modele"] = messages, modele
     for morceau in ["Bon", "jour", " !"]:
         yield morceau
 
@@ -18,7 +18,11 @@ async def faux_pret():
     return True
 
 
-main.flux_ollama, main.modele_pret = faux_flux, faux_pret
+async def faux_installes():
+    return {main.MODEL, "assistant:v1", "assistant:v2", "bge-m3"}
+
+
+main.flux_ollama, main.modele_pret, main.modeles_installes = faux_flux, faux_pret, faux_installes
 client = TestClient(main.app)
 BON = {"x-access-code": "secret"}
 Q = {"messages": [{"role": "user", "content": "Salut"}]}
@@ -57,3 +61,30 @@ def test_role_system_interdit_au_client():
 def test_message_trop_long():
     q = {"messages": [{"role": "user", "content": "x" * 4001}]}
     assert client.post("/api/chat", json=q, headers=BON).status_code == 422
+
+
+def test_health_propose_les_versions():
+    r = client.get("/api/health").json()
+    assert r["modeles"] == [main.MODEL, "assistant:v1", "assistant:v2"]
+
+
+def test_page_a_les_selecteurs():
+    r = client.get("/")
+    assert 'id="version"' in r.text and 'id="rag-switch"' in r.text
+
+
+def test_choisir_une_version():
+    r = client.post("/api/chat", json={**Q, "modele": "assistant:v1"}, headers=BON)
+    assert r.status_code == 200 and r.headers["x-modele"] == "assistant:v1"
+    assert recu["modele"] == "assistant:v1"
+    assert recu["messages"][0]["content"] == main.SYSTEM_AUTRE
+
+
+def test_modele_par_defaut():
+    r = client.post("/api/chat", json=Q, headers=BON)
+    assert r.headers["x-modele"] == main.MODEL and recu["messages"][0]["content"] == main.SYSTEM
+
+
+def test_modele_non_propose_refuse():
+    r = client.post("/api/chat", json={**Q, "modele": "bge-m3"}, headers=BON)
+    assert r.status_code == 422
